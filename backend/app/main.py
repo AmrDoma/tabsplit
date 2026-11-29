@@ -2,12 +2,18 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Dict, List
+from typing import Annotated, Dict, List
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from app.abuse_guard import RouteLimit, SlidingWindowLimiter, build_guard
 from app.storage import SqliteSplitRepository, StoredSplit
+
+SEED_SLUG = "zooba26"
+# Visitor-created share links expire after a day; the store is capped so it can't grow unbounded.
+SPLIT_TTL_SECONDS = int(os.environ.get("TABSPLIT_SPLIT_TTL_SECONDS", str(24 * 3600)))
+MAX_STORED_SPLITS = int(os.environ.get("TABSPLIT_MAX_SPLITS", "5000"))
 
 DB_PATH = Path(os.environ.get("TABSPLIT_DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "tabsplit.sqlite3")))
 repo = SqliteSplitRepository(DB_PATH)
@@ -16,6 +22,16 @@ app = FastAPI(
     title="TabSplit Share & Settlement API",
     description="Persists shareable restaurant bill splits and InstaPay settlement status.",
     version="1.0.0",
+)
+
+# Guard first, CORS second: the last-added middleware is outermost, so CORS wraps the
+# guard and its 429/413 replies stay readable in the browser.
+app.middleware("http")(
+    build_guard(
+        max_body_bytes=64 * 1024,
+        global_limit=SlidingWindowLimiter(limit=240, window_seconds=60),
+        route_limits=(RouteLimit("POST", "/api/splits", SlidingWindowLimiter(limit=10, window_seconds=60)),),
+    )
 )
 
 app.add_middleware(
@@ -28,15 +44,15 @@ app.add_middleware(
 
 
 class ShareMemberBreakdown(BaseModel):
-    member_id: str
-    name: str
-    instapay_handle: str
-    subtotal_piastres: int
-    service_piastres: int
-    vat_piastres: int
-    discount_piastres: int
-    total_piastres: int
-    assigned_items: List[str]
+    member_id: str = Field(..., min_length=1, max_length=64)
+    name: str = Field(..., min_length=1, max_length=80)
+    instapay_handle: str = Field(..., max_length=80)
+    subtotal_piastres: int = Field(..., ge=0)
+    service_piastres: int = Field(..., ge=0)
+    vat_piastres: int = Field(..., ge=0)
+    discount_piastres: int = Field(..., ge=0)
+    total_piastres: int = Field(..., ge=0)
+    assigned_items: List[Annotated[str, Field(max_length=120)]] = Field(..., max_length=60)
 
 
 class CreateShareRequest(BaseModel):
@@ -48,7 +64,7 @@ class CreateShareRequest(BaseModel):
     service_charge_bps: int = Field(default=1200, ge=0, le=5000)
     vat_bps: int = Field(default=1400, ge=0, le=5000)
     total_piastres: int = Field(..., ge=0)
-    members: List[ShareMemberBreakdown]
+    members: List[ShareMemberBreakdown] = Field(..., min_length=1, max_length=30)
 
 
 class TogglePaidRequest(BaseModel):
@@ -123,7 +139,14 @@ def _seed_demo_split() -> None:
     )
 
 
-_seed_demo_split()
+@app.on_event("startup")
+def _demo_reset() -> None:
+    # Only the public demo opts in (TABSPLIT_DEMO_RESET=1 in its launcher): expire old visitor
+    # links and re-create the seeded split so its "paid" ticks go back to the original state.
+    # Importing the module (tests, tooling) never touches the database.
+    if os.environ.get("TABSPLIT_DEMO_RESET") == "1":
+        repo.purge(older_than_seconds=SPLIT_TTL_SECONDS, keep_slugs=frozenset({SEED_SLUG}), drop_slugs=frozenset({SEED_SLUG}))
+    _seed_demo_split()
 
 
 @app.get("/api/health")
@@ -133,6 +156,10 @@ def health() -> Dict[str, str]:
 
 @app.post("/api/splits", status_code=201)
 def create_split_link(req: CreateShareRequest) -> Dict[str, object]:
+    if repo.count() >= MAX_STORED_SPLITS:
+        # Evict the oldest visitor links rather than refusing new ones, so one client
+        # filling the store can't lock everyone else out until the TTL passes.
+        repo.evict_oldest(keep=MAX_STORED_SPLITS - 100, keep_slugs=frozenset({SEED_SLUG}))
     stored = repo.create_split(
         merchant_name=req.merchant_name,
         currency=req.currency,

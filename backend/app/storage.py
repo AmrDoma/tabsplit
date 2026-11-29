@@ -130,6 +130,40 @@ class SqliteSplitRepository:
             paid_member_ids=paid,
         )
 
+    def purge(self, *, older_than_seconds: int, keep_slugs: frozenset[str] = frozenset(), drop_slugs: frozenset[str] = frozenset()) -> int:
+        """Deletes splits older than the cutoff (except `keep_slugs`) plus every slug in `drop_slugs`.
+
+        The public demo calls this at startup so visitor-created links expire and the seeded
+        split can be re-created with no members marked paid.
+        """
+        cutoff = int(time.time()) - older_than_seconds
+        with self._connect() as conn:
+            keep = sorted(keep_slugs)
+            drop = sorted(drop_slugs)
+            keep_clause = f" AND slug NOT IN ({','.join('?' * len(keep))})" if keep else ""
+            removed = conn.execute(f"DELETE FROM shared_splits WHERE created_at < ?{keep_clause}", (cutoff, *keep)).rowcount
+            if drop:
+                removed += conn.execute(f"DELETE FROM shared_splits WHERE slug IN ({','.join('?' * len(drop))})", drop).rowcount
+            return removed
+
+    def evict_oldest(self, *, keep: int, keep_slugs: frozenset[str] = frozenset()) -> int:
+        """Deletes the oldest splits (never `keep_slugs`) until at most `keep` remain."""
+        with self._connect() as conn:
+            total = int(conn.execute("SELECT COUNT(*) FROM shared_splits").fetchone()[0])
+            excess = total - keep
+            if excess <= 0:
+                return 0
+            protected = sorted(keep_slugs)
+            clause = f"WHERE slug NOT IN ({','.join('?' * len(protected))})" if protected else ""
+            return conn.execute(
+                f"DELETE FROM shared_splits WHERE slug IN (SELECT slug FROM shared_splits {clause} ORDER BY created_at ASC LIMIT ?)",
+                (*protected, excess),
+            ).rowcount
+
+    def count(self) -> int:
+        with self._connect() as conn:
+            return int(conn.execute("SELECT COUNT(*) FROM shared_splits").fetchone()[0])
+
     def get_split(self, slug: str) -> StoredSplit | None:
         with self._connect() as conn:
             row = conn.execute(

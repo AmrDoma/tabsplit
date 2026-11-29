@@ -1,0 +1,221 @@
+import type { GroupBillLedgerEntry } from "../domain/debtSimplifier";
+import type { Participant, ReceiptConfig } from "../domain/splitCalculator";
+
+export const DEFAULT_PARTICIPANTS: readonly [Participant, ...Participant[]] = [
+  { id: "m-amr", name: "Amr", instapayHandle: "amrdoma@instapay" },
+  { id: "m-salma", name: "Salma", instapayHandle: "salma.k@instapay" },
+  { id: "m-omar", name: "Omar", instapayHandle: "omar.f@instapay" },
+  { id: "m-nadine", name: "Nadine", instapayHandle: "nadine.t@instapay" },
+];
+
+export const CAIRO_RECEIPT_PRESETS: readonly [ReceiptConfig, ...ReceiptConfig[]] = [
+  {
+    id: "preset-zooba",
+    merchantName: "Zooba · Zamalek",
+    receiptDate: "28 Nov · 21:15",
+    payerId: "m-amr",
+    serviceChargeBps: 1200,
+    vatBps: 1400,
+    discountPiastres: 0,
+    items: [
+      {
+        id: "z-1",
+        label: "Shared Taameya Basket",
+        quantity: 1,
+        unitPricePiastres: 16500,
+        assigneeIds: ["m-amr", "m-salma", "m-omar", "m-nadine"],
+      },
+      {
+        id: "z-2",
+        label: "Hawawshi Baladi",
+        quantity: 1,
+        unitPricePiastres: 21500,
+        assigneeIds: ["m-amr"],
+      },
+      {
+        id: "z-3",
+        label: "Koshari Grain Bowl",
+        quantity: 1,
+        unitPricePiastres: 15500,
+        assigneeIds: ["m-salma"],
+      },
+      {
+        id: "z-4",
+        label: "Sujukille Sandwich",
+        quantity: 1,
+        unitPricePiastres: 20500,
+        assigneeIds: ["m-omar"],
+      },
+      {
+        id: "z-5",
+        label: "Feteer Meshaltet Honey",
+        quantity: 1,
+        unitPricePiastres: 14000,
+        assigneeIds: ["m-nadine"],
+      },
+      {
+        id: "z-6",
+        label: "Hibiscus Iced Tea Pitcher",
+        quantity: 1,
+        unitPricePiastres: 18000,
+        assigneeIds: ["m-salma", "m-nadine"],
+      },
+    ],
+  },
+  {
+    id: "preset-espresso",
+    merchantName: "Espresso Lab · Maadi",
+    receiptDate: "29 Nov · 11:40",
+    payerId: "m-salma",
+    serviceChargeBps: 1200,
+    vatBps: 1400,
+    discountPiastres: 0,
+    items: [
+      {
+        id: "e-1",
+        label: "Iced Spanish Latte",
+        quantity: 1,
+        unitPricePiastres: 13500,
+        assigneeIds: ["m-amr"],
+      },
+      {
+        id: "e-2",
+        label: "V60 Ethiopia Guji",
+        quantity: 1,
+        unitPricePiastres: 15000,
+        assigneeIds: ["m-salma"],
+      },
+      {
+        id: "e-3",
+        label: "Pistachio Croissant",
+        quantity: 1,
+        unitPricePiastres: 14500,
+        assigneeIds: ["m-omar"],
+      },
+      {
+        id: "e-4",
+        label: "San Sebastian Cheesecake",
+        quantity: 1,
+        unitPricePiastres: 22000,
+        assigneeIds: ["m-salma", "m-nadine"],
+      },
+    ],
+  },
+  {
+    id: "preset-pizza",
+    merchantName: "What The Crust · Maadi",
+    receiptDate: "27 Nov · 20:30",
+    payerId: "m-omar",
+    serviceChargeBps: 1200,
+    vatBps: 1400,
+    discountPiastres: 5000,
+    items: [
+      {
+        id: "p-1",
+        label: "Truffle Burrata Neapolitan",
+        quantity: 1,
+        unitPricePiastres: 39000,
+        assigneeIds: ["m-amr", "m-salma"],
+      },
+      {
+        id: "p-2",
+        label: "Diavola Beef Pepperoni",
+        quantity: 1,
+        unitPricePiastres: 36000,
+        assigneeIds: ["m-omar", "m-nadine"],
+      },
+      {
+        id: "p-3",
+        label: "Garlic Rosemary Focaccia",
+        quantity: 1,
+        unitPricePiastres: 15000,
+        assigneeIds: ["m-amr", "m-salma", "m-omar", "m-nadine"],
+      },
+      {
+        id: "p-4",
+        label: "Homemade Tiramisu",
+        quantity: 1,
+        unitPricePiastres: 19500,
+        assigneeIds: ["m-amr", "m-omar"],
+      },
+    ],
+  },
+  {
+    id: "preset-mashawy",
+    merchantName: "Sobhy Kaber · Group Grill",
+    receiptDate: "26 Nov · 22:05",
+    payerId: "m-amr",
+    serviceChargeBps: 1200,
+    vatBps: 1400,
+    discountPiastres: 0,
+    items: [
+      {
+        id: "k-1",
+        label: "1kg Mixed Kofta & Tarb",
+        quantity: 1,
+        unitPricePiastres: 78000,
+        assigneeIds: ["m-amr", "m-salma", "m-omar", "m-nadine"],
+      },
+      {
+        id: "k-2",
+        label: "Molokhia Tagine",
+        quantity: 2,
+        unitPricePiastres: 11500,
+        assigneeIds: ["m-amr", "m-salma", "m-omar", "m-nadine"],
+      },
+      {
+        id: "k-3",
+        label: "Stuffed Pigeon",
+        quantity: 1,
+        unitPricePiastres: 24000,
+        assigneeIds: ["m-omar"],
+      },
+      {
+        id: "k-4",
+        label: "Mombar Platter",
+        quantity: 1,
+        unitPricePiastres: 18500,
+        assigneeIds: ["m-amr", "m-nadine"],
+      },
+    ],
+  },
+];
+
+export const INITIAL_GROUP_LEDGER: readonly GroupBillLedgerEntry[] = [
+  {
+    id: "led-1",
+    title: "Dahab Ferry Tickets",
+    paidByMemberId: "m-amr",
+    totalPaidPiastres: 120000,
+    owedByMemberPiastres: {
+      "m-amr": 30000,
+      "m-salma": 30000,
+      "m-omar": 30000,
+      "m-nadine": 30000,
+    },
+  },
+  {
+    id: "led-2",
+    title: "Specialty Coffee Run",
+    paidByMemberId: "m-salma",
+    totalPaidPiastres: 56000,
+    owedByMemberPiastres: {
+      "m-amr": 14000,
+      "m-salma": 14000,
+      "m-omar": 14000,
+      "m-nadine": 14000,
+    },
+  },
+  {
+    id: "led-3",
+    title: "Airport Uber XL",
+    paidByMemberId: "m-omar",
+    totalPaidPiastres: 68000,
+    owedByMemberPiastres: {
+      "m-amr": 17000,
+      "m-salma": 17000,
+      "m-omar": 17000,
+      "m-nadine": 17000,
+    },
+  },
+];

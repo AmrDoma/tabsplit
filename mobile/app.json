@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "TabSplit",
+    "slug": "tabsplit",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "tabsplit",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["ios", "android", "web"],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.amrdoma.tabsplit"
+    },
+    "android": {
+      "package": "com.amrdoma.tabsplit"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}
